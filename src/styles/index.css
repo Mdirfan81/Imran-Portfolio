@@ -1,0 +1,118 @@
+@import "tailwindcss";
+
+/* ─────────────────────────────────────────────────────────────
+   Design tokens. Every utility in the app resolves to one of
+   these — no raw hex in components, no arbitrary values.
+   ───────────────────────────────────────────────────────────── */
+@theme {
+  --color-ink: #0d1117;
+  --color-graphite: #161b22;
+  --color-steel: #2a323d;
+  --color-blueprint: #4c8dd1;
+  --color-blueprint-deep: #1d4e89;
+  --color-signal: #f2a33c;
+  --color-chalk: #e6eaef;
+  --color-paper: #eceef1;
+
+  --font-display: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --text-eyebrow: 0.6875rem;
+  --text-eyebrow--line-height: 1.2;
+  --text-metric: 2.75rem;
+  --text-metric--line-height: 1;
+
+  --tracking-drafting: 0.14em;
+}
+
+@layer base {
+  :root {
+    color-scheme: dark;
+  }
+
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    margin: 0;
+    background-color: var(--color-ink);
+    color: var(--color-chalk);
+    font-family: var(--font-display);
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+  }
+
+  /* Keyboard focus stays visible everywhere — never removed. */
+  :focus-visible {
+    outline: 2px solid var(--color-signal);
+    outline-offset: 3px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+@layer components {
+  /* Entrance state — only ever applied by <Reveal>, never by markup alone. */
+  .reveal-item {
+    opacity: 0;
+    transform: translateY(28px);
+    transition:
+      opacity 600ms ease-out,
+      transform 600ms ease-out;
+  }
+
+  .reveal-item.is-revealed {
+    opacity: 1;
+    transform: none;
+  }
+
+  /* Corner ticks — reads as a drawing sheet viewport, not a card. */
+  .sheet-frame {
+    position: relative;
+    border: 1px solid color-mix(in srgb, var(--color-steel) 80%, transparent);
+    background-color: color-mix(
+      in srgb,
+      var(--color-graphite) 82%,
+      transparent
+    );
+    backdrop-filter: blur(10px);
+  }
+
+  .sheet-frame::before,
+  .sheet-frame::after {
+    content: "";
+    position: absolute;
+    width: 12px;
+    height: 12px;
+    border-color: var(--color-signal);
+  }
+
+  .sheet-frame::before {
+    top: -1px;
+    left: -1px;
+    border-top-width: 2px;
+    border-left-width: 2px;
+    border-top-style: solid;
+    border-left-style: solid;
+  }
+
+  .sheet-frame::after {
+    bottom: -1px;
+    right: -1px;
+    border-bottom-width: 2px;
+    border-right-width: 2px;
+    border-bottom-style: solid;
+    border-right-style: solid;
+  }
+}
