@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
-import { JOURNEY, SITE } from "../../data/site";
+import { JOURNEY } from "../../data/site";
 import { useReducedMotion } from "../../lib/hooks";
+import CvLink from "../ui/CvLink";
 import Picture from "../ui/Picture";
 import { Eyebrow, SplitHeading } from "../ui/Reveal";
 
@@ -33,20 +34,20 @@ function Journey() {
   }, [reduced]);
 
   return (
-    <section id="journey" aria-labelledby="journey-title" className="relative overflow-hidden py-24 md:py-32">
+    <section id="journey" aria-labelledby="journey-title" className="scrim scrim-left relative py-24 md:py-32">
       <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 hidden w-1/2 opacity-30 lg:block">
         <Picture
           name="j1"
           alt=""
           sizesAttr="50vw"
           className="block h-full"
-          imgClassName="h-full w-full object-cover object-center [mask-image:linear-gradient(90deg,transparent,black_40%)]"
+          imgClassName="h-full w-full object-cover object-center [mask-composite:intersect] [mask-image:linear-gradient(90deg,transparent,black_40%),linear-gradient(transparent,black_15%,black_85%,transparent)]"
         />
       </div>
 
       <div className="page relative grid grid-cols-12 gap-6">
         <div className="col-span-12 lg:col-span-7">
-          <Eyebrow index="06">Journey</Eyebrow>
+          <Eyebrow index="05">Journey</Eyebrow>
           <SplitHeading
             id="journey-title"
             lines={["Built level by level."]}
@@ -64,7 +65,7 @@ function Journey() {
                 />
                 <span aria-hidden="true" className="level-slab absolute top-[17px] left-7 h-px w-10 bg-blueprint" />
                 <p className="label text-blueprint">
-                  {r.level} · {r.period}
+                  {r.period ? `${r.level} · ${r.period}` : r.level}
                 </p>
                 <h3 className="mt-2 text-2xl font-semibold">{r.title}</h3>
                 <p className="mt-1 text-steel">
@@ -83,9 +84,7 @@ function Journey() {
           </ol>
 
           <div className="mt-12">
-            <a className="btn btn-secondary" href={SITE.cv} download>
-              Download the full CV
-            </a>
+            <CvLink className="btn btn-secondary" label="Download the full CV" requestLabel="Request the full CV" />
           </div>
         </div>
       </div>

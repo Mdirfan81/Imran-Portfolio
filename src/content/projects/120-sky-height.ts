@@ -23,8 +23,8 @@ const project: Project = {
     { value: "29", label: "Storeys" },
     { value: "350", label: "LOD" },
   ],
-  // BIM model view of the G+28 tower, podium and piles; click to enlarge.
-  cover: { src: "/media/120-sky-height-bim.svg", illustrative: true, vector: { width: 1000, height: 862 } },
+  // Tower, podium and piles render (src/asserts/120 sky.jpg); click to enlarge.
+  cover: { src: "c-120-sky-height", illustrative: true },
   schematic: { towers: 2, levels: 29 },
   gallery: [],
   // 3D model built from src/data/models/120-sky-height.ts.

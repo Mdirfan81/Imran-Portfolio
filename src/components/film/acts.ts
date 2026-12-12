@@ -17,20 +17,20 @@ export interface Act {
   name: string;
   t0: number;
   t1: number;
-  /** Shown until the act's frames arrive. */
-  poster: string;
   /** Used instead of the film with reduce-motion or a slow connection. */
   still: string;
 }
 
 export const ACTS: Act[] = [
-  { n: 1, name: "Design", t0: 0, t1: 8.4, poster: "k0", still: "k1" },
-  { n: 2, name: "Model", t0: 8.4, t1: 13.6, poster: "k1", still: "k2" },
-  { n: 3, name: "Review", t0: 13.6, t1: 17.9, poster: "k2", still: "v1" },
+  // Starts at 3.6 s: before that the film is an empty blueprint grid, which
+  // read as a stray rectangle of lines behind the hero and About.
+  { n: 1, name: "Design", t0: 3.6, t1: 8.4, still: "k1" },
+  { n: 2, name: "Model", t0: 8.4, t1: 13.6, still: "k2" },
+  { n: 3, name: "Review", t0: 13.6, t1: 17.9, still: "v1" },
   // Build runs through the dissolve (crane + ghost tower fade out by ~24.3 s)
   // so Contact opens on the clean, finished tower — never the site.
-  { n: 4, name: "Build", t0: 17.9, t1: 24.5, poster: "k2", still: "k4" },
-  { n: 5, name: "Complete", t0: 24.5, t1: 27.2, poster: "k5", still: "k5" },
+  { n: 4, name: "Build", t0: 17.9, t1: 24.5, still: "k4" },
+  { n: 5, name: "Complete", t0: 24.5, t1: 27.2, still: "k5" },
 ];
 
 export interface FrameSet {

@@ -22,6 +22,7 @@ const project: Project = {
     { value: "G+2", label: "Levels" },
     { value: "3D", label: "Rebar" },
   ],
+  cover: { src: "c-g2-rebar-model", illustrative: true },
   schematic: { towers: 1, levels: 3 },
   gallery: [],
   confidential: false,

@@ -6,7 +6,7 @@ From PDF §2 "Fix before launch" and §11 "Open questions". Edit the files named
 
 - [ ] **CV PDF**: add `public/cv.pdf`. Every "Download CV" button points there; it 404s until then.
 - [ ] **Client permissions**: which projects can be shown, and at what detail? Elysium / Stargate is set
-      `confidential: true` (no model or drawings, "available on request"). Change it in
+      `confidential: true` (no model or drawings, confidential note). Change it in
       `src/content/projects/elysium-stargate.ts` once approved.
 - [ ] **Contact details**: the site shows email `mdimrankhan7411@gmail.com` and
       `linkedin.com/in/mdimran-khan` (resume). The deck has `linkedin.com/in/md-imran-khan`.

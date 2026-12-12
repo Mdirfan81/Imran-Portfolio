@@ -2,7 +2,7 @@
  * Lenis-style smooth wheel scrolling (§8: "Lenis on desktop, native on touch,
  * lerp 0.1"), written in-house because Lenis isn't installed. The page still
  * scrolls natively — this only eases wheel input toward a target — so
- * ScrollTrigger, keyboard, scrollbar and find-in-page all keep working.
+ * keyboard, scrollbar and find-in-page all keep working.
  *
  * Opt out inside an element with `data-lenis-prevent` (model viewer, lightbox).
  */
@@ -58,7 +58,7 @@ export function initSmoothScroll(lerp = 0.1): () => void {
   };
 
   const onWheel = (e: WheelEvent) => {
-    if (e.defaultPrevented || e.ctrlKey) return;
+    if (e.defaultPrevented || e.ctrlKey || e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
     const el = e.target as Element | null;
     if (el?.closest?.("[data-lenis-prevent]")) return;
     e.preventDefault();
@@ -68,6 +68,16 @@ export function initSmoothScroll(lerp = 0.1): () => void {
     start();
   };
 
+  // Grabbing the scrollbar or pressing a key mid-glide: let go at once, or the
+  // animation would fight the visitor for the scroll position.
+  const release = () => {
+    if (!animating) return;
+    cancelAnimationFrame(raf);
+    animating = false;
+    last = 0;
+    current = target = window.scrollY;
+  };
+
   // Keyboard, scrollbar or anchor jumps: adopt the native position.
   const onScroll = () => {
     if (!animating) current = target = window.scrollY;
@@ -75,6 +85,8 @@ export function initSmoothScroll(lerp = 0.1): () => void {
 
   window.addEventListener("wheel", onWheel, { passive: false });
   window.addEventListener("scroll", onScroll, { passive: true });
+  window.addEventListener("pointerdown", release, { passive: true });
+  window.addEventListener("keydown", release);
 
   instance = {
     scrollTo: (y, immediate = false) => {
@@ -93,6 +105,8 @@ export function initSmoothScroll(lerp = 0.1): () => void {
       cancelAnimationFrame(raf);
       window.removeEventListener("wheel", onWheel);
       window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("pointerdown", release);
+      window.removeEventListener("keydown", release);
       instance = null;
     },
   };

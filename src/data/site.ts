@@ -7,7 +7,7 @@
 export const SITE = {
   name: "Mohammed Imran Khan",
   shortName: "M. Imran Khan",
-  monogram: "MIK",
+  monogram: "IK",
   role: "BIM & VDC Engineer",
   base: "Abu Dhabi, UAE",
   positioning: "Where design meets construction, I turn intent into buildable reality.",
@@ -93,8 +93,20 @@ export interface Role {
 /** Journey, top floor first (§4). */
 export const JOURNEY: Role[] = [
   {
+    level: "L05",
+    period: "2026 — now",
+    org: "Parsons Corporation",
+    title: "BIM Specialist",
+    location: "Dubai, UAE",
+    points: [
+      "BIM delivery on DEWA projects, part of Parsons' portfolio of Dubai government infrastructure, from metro to public buildings and utilities.",
+      "Multidisciplinary model coordination and clash management to the client's BIM standards and information requirements.",
+      "Model QA/QC, drawing production and model-based documentation issued through the project CDE.",
+    ],
+  },
+  {
     level: "L04",
-    period: "2025 — now",
+    period: "2025 — 2026",
     org: "ALEC Holdings (via Steadfast)",
     title: "Senior BIM Modeler",
     location: "Abu Dhabi, UAE",
@@ -212,10 +224,13 @@ export const SECTIONS = [
   { id: "about", label: "About", level: "L01", act: 1 },
   { id: "process", label: "Process", level: "L02", act: 2 },
   { id: "projects", label: "Projects", level: "L03", act: 3 },
-  { id: "toolkit", label: "Toolkit", level: "L04", act: 3 },
-  { id: "media", label: "4D + VR", level: "L05", act: 4 },
-  { id: "journey", label: "Journey", level: "L06", act: 4 },
-  { id: "contact", label: "Contact", level: "L07", act: 5 },
+  // Toolkit is hidden for now (see pages/Home.tsx). When it comes back, restore
+  // this line and move the levels after it up by one (also the section numbers
+  // in Media, Journey and Contact, and "L00 → L06" in Hero).
+  // { id: "toolkit", label: "Toolkit", level: "L04", act: 3 },
+  { id: "media", label: "4D · 5D", level: "L04", act: 4 },
+  { id: "journey", label: "Journey", level: "L05", act: 4 },
+  { id: "contact", label: "Contact", level: "L06", act: 5 },
 ] as const;
 
 export type SectionId = (typeof SECTIONS)[number]["id"];

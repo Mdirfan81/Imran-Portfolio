@@ -365,7 +365,7 @@ function ModelViewer({ model, title, onClose }: { model: MassingModel; title: st
           <Rig bounds={bounds} resetKey={resetKey} />
         </Canvas>
         {model.kind === "parametric" ? (
-          <p className="label pointer-events-none absolute top-3 left-3 max-w-[70%] rounded bg-ink/80 px-2 py-1 text-[0.625rem] text-steel">
+          <p className="label pointer-events-none absolute top-3 left-3 max-w-[70%] rounded bg-ink/80 px-2 py-1 text-xs md:text-[0.6875rem] text-steel">
             Representative parametric massing — not the delivered model
           </p>
         ) : null}

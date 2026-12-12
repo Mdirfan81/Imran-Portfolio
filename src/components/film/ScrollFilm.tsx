@@ -1,14 +1,10 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import gsap from "gsap";
-import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { ACTS, type FilmManifest } from "./acts";
 import { FramePlayer } from "./FramePlayer";
 import Picture from "../ui/Picture";
-import { isSlowConnection, useIsMobile, useReducedMotion } from "../../lib/hooks";
+import { isLiteDevice, isSlowConnection, useIsMobile, useReducedMotion } from "../../lib/hooks";
 import { useUI } from "../../store/ui";
 import { SNAP_EVENT } from "../../lib/smoothScroll";
-
-gsap.registerPlugin(ScrollTrigger);
 
 interface Geometry {
   /** Page Y where each act starts, from `[data-act]` markers. */
@@ -16,6 +12,8 @@ interface Geometry {
   max: number;
   /** Scroll Y at which each breather is centred, and its reach. */
   breathers: { at: number; reach: number }[];
+  /** Page Y where the hero section ends. */
+  heroEnd: number;
 }
 
 function measure(): Geometry {
@@ -29,7 +27,19 @@ function measure(): Geometry {
     const r = el.getBoundingClientRect();
     return { at: r.top + y + r.height / 2 - vh / 2, reach: r.height / 2 + vh * 0.35 };
   });
-  return { anchors, max: ScrollTrigger.maxScroll(window), breathers };
+  const hero = document.getElementById("top");
+  const heroEnd = hero ? hero.getBoundingClientRect().bottom + y : 0;
+  return { anchors, max: document.documentElement.scrollHeight - vh, breathers, heroEnd };
+}
+
+/**
+ * Film opacity: hidden behind the hero (it has its own build video, and the
+ * two layered read as clutter), fading in as the hero scrolls away.
+ */
+function heroFade(y: number, g: Geometry): number {
+  if (g.heroEnd <= 0) return 1;
+  const u = Math.min(1, Math.max(0, (y - g.heroEnd * 0.3) / (g.heroEnd * 0.5)));
+  return u * u * (3 - 2 * u);
 }
 
 /** Which act a scroll position is in, and the film time it maps to. */
@@ -48,14 +58,18 @@ function locate(y: number, g: Geometry): { act: number; t: number } {
   return { act, t: a.t0 + local * (a.t1 - a.t0) };
 }
 
-/** 1 behind text sections, falling toward 0 in a breather gap. */
+/**
+ * 1 behind text sections, falling toward 0 in a breather gap. Text stays
+ * readable in and around the gaps because every section carries its own
+ * scrim (`.scrim` in index.css) that scrolls with it.
+ */
 function dimAt(y: number, g: Geometry): number {
   let strength = 0;
   for (const b of g.breathers) {
     const u = Math.max(0, 1 - Math.abs(y - b.at) / b.reach);
     strength = Math.max(strength, u * u * (3 - 2 * u));
   }
-  return 1 - 0.88 * strength;
+  return 1 - 0.6 * strength;
 }
 
 /**
@@ -66,10 +80,11 @@ function dimAt(y: number, g: Geometry): number {
 function ScrollFilm() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const dimRef = useRef<HTMLDivElement>(null);
+  const layerRef = useRef<HTMLDivElement>(null);
   const reduced = useReducedMotion();
   const isMobile = useIsMobile();
   const quality = useUI((s) => s.quality);
-  const setLoadProgress = useUI((s) => s.setLoadProgress);
+  const setLoaderDone = useUI((s) => s.setLoaderDone);
   const slow = useMemo(() => isSlowConnection(), []);
   const [manifest, setManifest] = useState<FilmManifest | "missing" | null>(null);
   const [stillAct, setStillAct] = useState(0);
@@ -102,39 +117,36 @@ function ScrollFilm() {
   // The 9:16 set is only for narrow screens: stretched over a wide window it
   // is blurry and badly cropped. Slow frames lower canvas resolution instead.
   const mobileSet = isMobile;
+  // The hero only has its own video from md up; on phones the film stays.
+  const hideOnHero = useRef(!isMobile);
+  hideOnHero.current = !isMobile;
+  const applyHeroFade = (y: number, g: Geometry) => {
+    if (layerRef.current) layerRef.current.style.opacity = hideOnHero.current ? heroFade(y, g).toFixed(3) : "1";
+  };
 
   // ── Film mode ───────────────────────────────────────────────────────────
   useLayoutEffect(() => {
     const canvas = canvasRef.current;
     if (!film || !canvas) return undefined;
 
-    const player = new FramePlayer(canvas, film, mobileSet, (act, p) => {
-      if (act === 0) setLoadProgress(p);
-    });
+    const player = new FramePlayer(canvas, film, { mobile: mobileSet, lite: isLiteDevice(), onFirstFrame: setLoaderDone });
     playerRef.current = player;
     player.setMaxDpr(useUI.getState().quality === "low" ? 1 : 1.5);
-    player.loadAct(0);
 
     let geo = measure();
-    let currentAct = -1;
     const proxy = { y: 0 };
 
     const render = () => {
       const { act, t } = locate(proxy.y, geo);
-      if (act !== currentAct) {
-        currentAct = act;
-        // Load this act and preload the next one (§6).
-        player.loadAct(act);
-        player.loadAct(act + 1);
-      }
       player.setTime(t, act);
       if (dimRef.current) dimRef.current.style.opacity = dimAt(proxy.y, geo).toFixed(3);
+      applyHeroFade(proxy.y, geo);
       if (debugRef.current) {
         const st = player.stats();
         debugRef.current.textContent =
           `FILM · ${st.set}
 act ${act + 1} ${ACTS[act].name} · t ${t.toFixed(2)}s
-frame ${st.index + 1}/${st.count} · loaded ${st.loaded}
+frame ${st.index + 1}/${st.count} · loaded ${st.loaded} · decoded ${st.decoded}
 scroll ${Math.round(proxy.y)} / ${Math.round(geo.max)}`;
       }
     };
@@ -173,26 +185,45 @@ scroll ${Math.round(proxy.y)} / ${Math.round(geo.max)}`;
     window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener(SNAP_EVENT, snap);
 
-    const onRefresh = () => {
-      geo = measure();
-      render();
-    };
-    ScrollTrigger.addEventListener("refresh", onRefresh);
     const onResize = () => player.resize();
     window.addEventListener("resize", onResize);
+    // Anything that changes the page height (fonts, images, the project
+    // filter, rotation) moves the act markers: measure them again.
+    let measureRaf = 0;
+    const ro = new ResizeObserver(() => {
+      cancelAnimationFrame(measureRaf);
+      measureRaf = requestAnimationFrame(() => {
+        geo = measure();
+        render();
+      });
+    });
+    const main = document.getElementById("main");
+    if (main) ro.observe(main);
+
     proxy.y = window.scrollY;
     render();
+    player.start();
+    // In-between frames wait until the page itself has finished loading.
+    let warmTimer = 0;
+    const warm = () => {
+      warmTimer = window.setTimeout(() => player.warmUp(), 300);
+    };
+    if (document.readyState === "complete") warm();
+    else window.addEventListener("load", warm, { once: true });
 
     return () => {
       cancelAnimationFrame(raf);
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener(SNAP_EVENT, snap);
-      ScrollTrigger.removeEventListener("refresh", onRefresh);
       window.removeEventListener("resize", onResize);
+      window.removeEventListener("load", warm);
+      window.clearTimeout(warmTimer);
+      cancelAnimationFrame(measureRaf);
+      ro.disconnect();
       player.destroy();
       playerRef.current = null;
     };
-  }, [film, mobileSet, setLoadProgress]);
+  }, [film, mobileSet, setLoaderDone]);
 
   useEffect(() => {
     playerRef.current?.setMaxDpr(quality === "low" ? 1 : 1.5);
@@ -201,58 +232,61 @@ scroll ${Math.round(proxy.y)} / ${Math.round(geo.max)}`;
   // ── Stills mode ─────────────────────────────────────────────────────────
   useEffect(() => {
     if (!useStills) return undefined;
-    setLoadProgress(1);
+    setLoaderDone();
     let raf = 0;
     let geo = measure();
     const update = () => {
       raf = 0;
       setStillAct(locate(window.scrollY, geo).act);
+      applyHeroFade(window.scrollY, geo);
     };
     const onScroll = () => {
       if (!raf) raf = requestAnimationFrame(update);
     };
-    const onResize = () => {
+    const ro = new ResizeObserver(() => {
       geo = measure();
       onScroll();
-    };
-    // Layout settles after fonts and images; measure again then.
-    const t = window.setTimeout(onResize, 600);
+    });
+    const main = document.getElementById("main");
+    if (main) ro.observe(main);
     update();
     window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("resize", onResize);
     return () => {
-      window.clearTimeout(t);
+      ro.disconnect();
       cancelAnimationFrame(raf);
       window.removeEventListener("scroll", onScroll);
-      window.removeEventListener("resize", onResize);
     };
-  }, [useStills, setLoadProgress]);
+  }, [useStills, setLoaderDone]);
 
   return (
-    <div className="pointer-events-none fixed inset-0 z-0 bg-ink" aria-hidden="true">
-      {useStills ? (
-        ACTS.map((a, i) => (
-          <Picture
-            key={a.n}
-            name={a.still}
-            alt=""
-            mobileCrop
-            priority={i === 0}
-            className="absolute inset-0 transition-opacity duration-700"
-            imgClassName="h-full w-full object-cover object-[72%_50%] md:object-right"
-            style={{ opacity: i === stillAct ? 1 : 0 }}
+    <div className="pointer-events-none fixed inset-x-0 top-0 z-0 h-[100lvh] bg-ink" aria-hidden="true">
+      {/* 100lvh: a phone's address bar sliding away must not resize the canvas.
+          Faded out behind the hero (see heroFade). */}
+      <div ref={layerRef} className="absolute inset-0">
+        {useStills ? (
+          ACTS.map((a, i) => (
+            <Picture
+              key={a.n}
+              name={a.still}
+              alt=""
+              mobileCrop
+              priority={i === 0}
+              className="absolute inset-0 transition-opacity duration-700"
+              imgClassName="h-full w-full object-cover object-[72%_50%] md:object-right"
+              style={{ opacity: i === stillAct ? 1 : 0 }}
+            />
+          ))
+        ) : (
+          <canvas
+            ref={canvasRef}
+            className="absolute inset-0 h-full w-full opacity-0 transition-opacity duration-700 ease-out"
           />
-        ))
-      ) : (
-        <canvas
-          ref={canvasRef}
-          className="absolute inset-0 h-full w-full opacity-0 transition-opacity duration-700 ease-out"
-        />
-      )}
-      {/* Ink gradient: film at roughly 35–45% behind text, full in breathers. */}
+        )}
+      </div>
+      {/* Ink over the whole film, lighter in breathers. */}
       <div
         ref={dimRef}
-        className="absolute inset-0 bg-[linear-gradient(180deg,rgb(11_18_32/0.55),rgb(11_18_32/0.55))] md:bg-[linear-gradient(90deg,rgb(11_18_32/0.9)_0%,rgb(11_18_32/0.72)_45%,rgb(11_18_32/0.45)_100%)]"
+        className="absolute inset-0 bg-ink/40 md:bg-[linear-gradient(90deg,rgb(11_18_32/0.9)_0%,rgb(11_18_32/0.72)_45%,rgb(11_18_32/0.45)_100%)]"
       />
       <div className="absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-ink/80 to-transparent" />
       {debug ? (

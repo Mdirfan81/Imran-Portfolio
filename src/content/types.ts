@@ -93,7 +93,7 @@ export interface Project {
   video?: { src: string; poster?: string; captions?: string };
   panorama?: string;
   clashMatrix?: ClashMatrix;
-  /** No model or drawings are shown; an "available on request" note instead. */
+  /** No model or drawings are shown; a confidential note instead. */
   confidential: boolean;
 }
 

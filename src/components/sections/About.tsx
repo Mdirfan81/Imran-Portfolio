@@ -1,12 +1,13 @@
 import { METRICS, SITE } from "../../data/site";
 import Counter from "../ui/Counter";
+import CvLink from "../ui/CvLink";
 import { Eyebrow, Reveal, SplitHeading } from "../ui/Reveal";
 import { navigate } from "../../lib/router";
 
 /** About + stats: summary, five headline numbers, location, education. */
 function About() {
   return (
-    <section id="about" aria-labelledby="about-title" className="relative py-24 md:py-32">
+    <section id="about" aria-labelledby="about-title" className="scrim scrim-left relative py-24 md:py-32">
       <div className="page grid grid-cols-12 gap-6 md:gap-8">
         <div className="col-span-12 lg:col-span-7">
           <Eyebrow index="01">About</Eyebrow>
@@ -53,9 +54,9 @@ function About() {
           className="col-span-12 mt-10 grid grid-cols-2 gap-px overflow-hidden rounded-[12px] border border-gridline bg-gridline sm:grid-cols-3 lg:grid-cols-5"
         >
           {METRICS.map((m) => (
-            <div key={m.label} className="flex flex-col bg-surface/95 p-5 last:col-span-2 sm:last:col-span-1">
+            <div key={m.label} className="flex flex-col bg-surface/95 p-5 last:col-span-2 lg:last:col-span-1">
               <dt className="label order-2 mt-2 text-blueprint">{m.label}</dt>
-              <dd className="order-1 font-display text-4xl font-semibold whitespace-nowrap text-cloud xl:text-5xl">
+              <dd className="order-1 font-display text-3xl font-semibold whitespace-nowrap sm:text-4xl text-cloud xl:text-5xl">
                 <Counter value={m.value} prefix={m.prefix} suffix={m.suffix} />
               </dd>
               <dd className="order-3 mt-1 text-sm text-steel">{m.note}</dd>
@@ -64,9 +65,7 @@ function About() {
         </Reveal>
 
         <div className="col-span-12 mt-4 flex flex-wrap items-center gap-4">
-          <a className="btn btn-secondary" href={SITE.cv} download>
-            Download CV
-          </a>
+          <CvLink className="btn btn-secondary" label="Download CV" requestLabel="Request CV" />
           <a
             className="link text-sm"
             href="/#contact"

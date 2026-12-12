@@ -4,6 +4,7 @@ import { SITE } from "../data/site";
 import { hasWebGL, useHead, useInViewOnce } from "../lib/hooks";
 import { backTo, Link, navigate } from "../lib/router";
 import ClashMatrix from "../components/ui/ClashMatrix";
+import ErrorBoundary from "../components/ui/ErrorBoundary";
 import Lightbox from "../components/ui/Lightbox";
 import ProjectCover from "../components/ui/ProjectCover";
 import { Reveal } from "../components/ui/Reveal";
@@ -20,7 +21,8 @@ const BuildingViewer = lazy(() => import("../components/three/building/BuildingV
 function BuildingModelSection({ project, id }: { project: Project; id: string }) {
   const [ref, seen] = useInViewOnce<HTMLDivElement>(0.3);
   const [full, setFull] = useState(false);
-  const webgl = useMemo(() => hasWebGL(), []);
+  // The check itself blocks the page for a moment, so not before it's needed.
+  const webgl = useMemo(() => !seen || hasWebGL(), [seen]);
   const still = <ProjectCover project={project} />;
 
   return (
@@ -30,9 +32,11 @@ function BuildingModelSection({ project, id }: { project: Project; id: string })
       </h2>
       <div ref={ref} className="card mt-4 aspect-[4/3] overflow-hidden sm:aspect-[16/10] lg:aspect-[24/11]">
         {seen && webgl && !full ? (
-          <Suspense fallback={still}>
-            <BuildingViewer id={id} mode="embedded" title={project.title} fallback={still} onExpand={() => setFull(true)} />
-          </Suspense>
+          <ErrorBoundary fallback={still}>
+            <Suspense fallback={still}>
+              <BuildingViewer id={id} mode="embedded" title={project.title} fallback={still} onExpand={() => setFull(true)} />
+            </Suspense>
+          </ErrorBoundary>
         ) : webgl ? (
           still
         ) : (
@@ -50,9 +54,11 @@ function BuildingModelSection({ project, id }: { project: Project; id: string })
       </p>
       {full ? (
         <ViewerModal title={project.title} onClose={() => setFull(false)}>
-          <Suspense fallback={still}>
-            <BuildingViewer id={id} mode="full" title={project.title} fallback={still} />
-          </Suspense>
+          <ErrorBoundary fallback={still}>
+            <Suspense fallback={still}>
+              <BuildingViewer id={id} mode="full" title={project.title} fallback={still} />
+            </Suspense>
+          </ErrorBoundary>
         </ViewerModal>
       ) : null}
     </section>
@@ -72,18 +78,18 @@ function TitleBlock({ project, sheet }: { project: Project; sheet: string }) {
     <div className="overflow-hidden rounded-[12px] border border-gridline bg-surface/95">
       <div className="flex items-stretch border-b border-gridline">
         <div className="flex-1 p-4 md:p-5">
-          <p className="label text-[0.625rem] text-steel">Project</p>
+          <p className="label text-xs md:text-[0.6875rem] text-steel">Project</p>
           <h1 className="mt-1 text-3xl leading-tight font-semibold sm:text-5xl">{project.title}</h1>
         </div>
         <div className="flex w-24 shrink-0 flex-col justify-between border-l border-gridline p-4 md:w-32">
-          <p className="label text-[0.625rem] text-steel">Sheet</p>
+          <p className="label text-xs md:text-[0.6875rem] text-steel">Sheet</p>
           <p className="font-mono text-lg text-amber">{sheet}</p>
         </div>
       </div>
       <dl className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5">
         {cells.map(([k, v]) => (
           <div key={k} className="border-gridline p-4 not-last:border-b md:border-r lg:border-b-0">
-            <dt className="label text-[0.625rem] text-steel">{k}</dt>
+            <dt className="label text-xs md:text-[0.6875rem] text-steel">{k}</dt>
             <dd className="mt-1 text-sm text-cloud">{v}</dd>
           </div>
         ))}
@@ -97,10 +103,10 @@ function CaseStudyBody({ project }: { project: Project }) {
   const [viewer, setViewer] = useState(false);
   const [lightbox, setLightbox] = useState<number | null>(null);
   const [coverOpen, setCoverOpen] = useState(false);
-  const webgl = useMemo(() => hasWebGL(), []);
   const enlarge = project.confidential ? null : coverItem(project);
   const sheet = `CS-${String(project.order).padStart(2, "0")}`;
   const model = project.confidential ? undefined : project.model;
+  const webgl = useMemo(() => Boolean(model) && model?.kind !== "building" && hasWebGL(), [model]);
   const gallery = project.confidential ? [] : project.gallery;
 
   const jsonLd = useMemo(
@@ -141,11 +147,10 @@ function CaseStudyBody({ project }: { project: Project }) {
                 type="button"
                 data-cursor="view"
                 onClick={() => setCoverOpen(true)}
-                aria-label={`Enlarge the ${project.title} image`}
                 className="group relative block h-full w-full cursor-zoom-in"
               >
                 <ProjectCover project={project} priority large />
-                <span className="label absolute right-2 bottom-2 rounded border border-blueprint/60 bg-ink/85 px-2 py-1 text-[0.625rem] text-blueprint transition-colors group-hover:bg-blueprint group-hover:text-ink">
+                <span className="label absolute right-2 bottom-2 rounded border border-blueprint/60 bg-ink/85 px-2 py-1 text-xs md:text-[0.6875rem] text-blueprint transition-colors group-hover:bg-blueprint group-hover:text-ink">
                   Click to enlarge
                 </span>
               </button>
@@ -201,7 +206,7 @@ function CaseStudyBody({ project }: { project: Project }) {
 
         {project.confidential ? (
           <section aria-label="Confidential project" className="card mt-12 p-6">
-            <p className="label text-amber">Confidential · available on request</p>
+            <p className="label text-amber">Confidential</p>
             <p className="measure mt-3 text-cloud/90">
               Models, drawings and renders for this project are withheld until the client approves publication. I'm happy
               to walk through the approach, the QA/QC process and the coordination workflow in an interview.
@@ -276,7 +281,7 @@ function CaseStudyBody({ project }: { project: Project }) {
                         className="aspect-[16/9] w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
                       />
                     </picture>
-                    <span className="label block px-3 py-2 text-[0.625rem] text-steel">{g.caption}</span>
+                    <span className="label block px-3 py-2 text-xs md:text-[0.6875rem] text-steel">{g.caption}</span>
                   </button>
                 </li>
               ))}

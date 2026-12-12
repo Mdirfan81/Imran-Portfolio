@@ -3,48 +3,104 @@ import { ACTS, type FilmManifest, type FrameSet } from "./acts";
 const pad = (n: number) => String(n).padStart(4, "0");
 
 /**
- * Decoded frames shared by every player instance for the whole visit. The
- * home page unmounts while a case study is open; without this cache, coming
- * back re-downloaded and re-decoded hundreds of frames (the "pop" and lag).
+ * Downloaded frames, still compressed (tens of KB each), shared by every
+ * player instance for the whole visit: the home page unmounts while a case
+ * study is open, and coming back must not download the film again.
  */
-const cache = new Map<string, HTMLImageElement>();
-const inflight = new Map<string, Promise<HTMLImageElement | undefined>>();
+const blobs = new Map<string, Blob>();
+const failures = new Map<string, number>();
+const MAX_TRIES = 2;
+
+type Frame = (ImageBitmap | HTMLImageElement) & { close?: () => void };
+
+/** Off the main thread where possible; Safari before 15 gets a plain image. */
+function decode(blob: Blob): Promise<Frame> {
+  if ("createImageBitmap" in window) return createImageBitmap(blob);
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    const url = URL.createObjectURL(blob);
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      resolve(img);
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error("decode"));
+    };
+    img.src = url;
+  });
+}
+
+export interface FilmOptions {
+  mobile: boolean;
+  /** Every 2nd frame only: weak connection or low-memory device. */
+  lite: boolean;
+  /** Called once, when the first real frame is on the canvas. */
+  onFirstFrame?: () => void;
+}
 
 /**
  * Draws one WebP frame per scroll position onto a canvas (§5 "Why not a
- * plain video file"). Plain class, no React: scroll updates call
- * `setTime()` and the next animation frame paints — nothing re-renders.
+ * plain video file"). Plain class, no React: scroll updates call `setTime()`
+ * and the next animation frame paints — nothing re-renders.
  *
- * Loading is per act (§6): an act's frames are fetched coarse-to-fine (every
- * 8th frame first, then the gaps), so a fast scroll always has a nearby frame
- * to show. Until any frame of the act exists, the act's poster still is drawn.
+ * Two stages keep scrolling smooth:
+ * 1. Download, coarse to fine: every 8th frame of the current act first, then
+ *    the gaps, nearest to the current position first, so a fast scroll always
+ *    has a nearby frame. The next act is only fetched coarsely until needed.
+ * 2. Decode, off the main thread (`createImageBitmap`) and only for a small
+ *    window around the current frame. Drawing is then a plain copy, and
+ *    memory stays flat instead of growing with every frame seen.
  */
 export class FramePlayer {
-  private ctx: CanvasRenderingContext2D;
+  private ctx: CanvasRenderingContext2D | null;
   private set: FrameSet;
-  private frames: (HTMLImageElement | undefined)[];
-  private posters = new Map<number, HTMLImageElement>();
-  private requested = new Set<number>();
+  private bitmaps = new Map<number, Frame>();
+  private decoding = new Set<number>();
+  private fetching = new Set<number>();
   private index = 0;
+  private direction = 1;
   private act = 0;
-  private drawn: HTMLImageElement | undefined;
+  private drawnIndex = -1;
   private raf = 0;
   private dead = false;
-  private dpr = 1;
+  private started = false;
+  /** Only a light first pass until the page itself has finished loading. */
+  private warm = false;
   private maxDpr = 1.5;
-  private loaded = 0;
   private shown = false;
+  private readonly window: number;
+  private readonly maxFetch: number;
 
   constructor(
     private canvas: HTMLCanvasElement,
     private manifest: FilmManifest,
-    private mobile: boolean,
-    private onActProgress?: (act: number, progress: number) => void,
+    private options: FilmOptions,
   ) {
-    this.ctx = canvas.getContext("2d", { alpha: false })!;
-    this.set = mobile ? manifest.mobile : manifest.desktop;
-    this.frames = new Array(this.set.count);
+    this.ctx = canvas.getContext("2d", { alpha: false });
+    this.set = options.mobile ? manifest.mobile : manifest.desktop;
+    this.window = options.mobile ? 24 : 20;
+    this.maxFetch = options.mobile ? 4 : 6;
     this.resize();
+  }
+
+  /** Begin downloading. Nothing is fetched before this is called. */
+  start(): void {
+    this.started = true;
+    window.addEventListener("online", this.retry);
+    this.fetchMore();
+  }
+
+  /** Back online: frames that failed while the connection was down get another go. */
+  private retry = (): void => {
+    failures.clear();
+    this.fetchMore();
+  };
+
+  /** The page has loaded: fetch the in-between frames and the next act too. */
+  warmUp(): void {
+    this.warm = true;
+    this.fetchMore();
   }
 
   /** Frame index for a time in the source film. */
@@ -62,97 +118,135 @@ export class FramePlayer {
     return `${this.set.dir}/${pad(i + 1)}.webp`;
   }
 
-  private load(src: string): Promise<HTMLImageElement | undefined> {
-    const hit = cache.get(src);
-    if (hit) return Promise.resolve(hit);
-    const pending = inflight.get(src);
-    if (pending) return pending;
-    const img = new Image();
-    img.decoding = "async";
-    img.src = src;
-    const p = img.decode().then(
-      () => {
-        cache.set(src, img);
-        inflight.delete(src);
-        return img;
-      },
-      () => {
-        inflight.delete(src);
-        return undefined;
-      },
-    );
-    inflight.set(src, p);
-    return p;
-  }
-
-  private posterUrl(act: number): string {
-    return `/media/${ACTS[act].poster}_${this.mobile ? "m" : "1920"}.webp`;
-  }
-
-  private loadPoster(act: number): void {
-    if (this.posters.has(act)) return;
-    const cached = cache.get(this.posterUrl(act));
-    if (cached) {
-      this.posters.set(act, cached);
-      return;
-    }
-    void this.load(this.posterUrl(act)).then((img) => {
-      if (!img || this.dead) return;
-      this.posters.set(act, img);
-      this.requestDraw();
-    });
-  }
-
-  /** Fetch every frame of an act. Safe to call repeatedly. */
-  loadAct(act: number): void {
-    if (act < 0 || act >= ACTS.length || this.requested.has(act) || this.dead) return;
-    this.requested.add(act);
-    this.loadPoster(act);
-
+  /** Nearest frame of `act` on this stride that still needs downloading. */
+  private missing(act: number, stride: number): number {
+    if (act < 0 || act >= ACTS.length) return -1;
     const [a, b] = this.range(act);
-    // Frames decoded on an earlier visit are available immediately.
-    for (let i = a; i <= b; i += 1) {
-      const hit = cache.get(this.url(i));
-      if (hit && !this.frames[i]) {
-        this.frames[i] = hit;
-        this.loaded += 1;
+    let best = -1;
+    let bestDistance = Infinity;
+    for (let i = a; i <= b; i += stride) {
+      const url = this.url(i);
+      if (blobs.has(url) || this.fetching.has(i) || (failures.get(url) ?? 0) >= MAX_TRIES) continue;
+      const d = Math.abs(i - this.index);
+      if (d < bestDistance) {
+        best = i;
+        bestDistance = d;
       }
     }
-    const queue: number[] = [];
-    for (let i = a; i <= b; i += 8) queue.push(i);
-    for (let i = a; i <= b; i += 1) if ((i - a) % 8 !== 0) queue.push(i);
-    const total = queue.length;
-    let done = 0;
+    return best;
+  }
 
-    const worker = async () => {
-      while (queue.length && !this.dead) {
-        const i = queue.shift()!;
-        if (!this.frames[i]) {
-          const img = await this.load(this.url(i));
+  private nextDownload(): number {
+    const finest = this.options.lite ? 2 : 1;
+    const plan: [number, number][] = [[this.act, 8]];
+    if (this.warm) {
+      plan.push([this.act, 4], [this.act + 1, 8], [this.act, 2]);
+      if (finest === 1) plan.push([this.act, 1]);
+    }
+    for (const [act, stride] of plan) {
+      const i = this.missing(act, stride);
+      if (i >= 0) return i;
+    }
+    return -1;
+  }
+
+  private fetchMore(): void {
+    while (this.started && !this.dead && this.fetching.size < this.maxFetch) {
+      const i = this.nextDownload();
+      if (i < 0) return;
+      const url = this.url(i);
+      this.fetching.add(i);
+      fetch(url, { priority: "low" } as RequestInit)
+        .then((r) => {
+          if (!r.ok || !r.headers.get("content-type")?.startsWith("image/")) throw new Error(String(r.status));
+          return r.blob();
+        })
+        .then(
+          (blob) => {
+            blobs.set(url, blob);
+          },
+          () => {
+            failures.set(url, (failures.get(url) ?? 0) + 1);
+          },
+        )
+        .then(() => {
+          this.fetching.delete(i);
           if (this.dead) return;
-          if (img) {
-            this.frames[i] = img;
-            this.loaded += 1;
+          this.decodeMore();
+          this.fetchMore();
+        });
+    }
+  }
+
+  /** Downloaded frame closest to `i`, so there is always something to show. */
+  private nearestDownloaded(i: number): number {
+    const last = this.set.count - 1;
+    for (let d = 0; d <= last; d += 1) {
+      if (i - d >= 0 && blobs.has(this.url(i - d))) return i - d;
+      if (i + d <= last && blobs.has(this.url(i + d))) return i + d;
+    }
+    return -1;
+  }
+
+  /** Decode the current frame first, then a few ahead in scroll direction. */
+  private decodeMore(): void {
+    if (this.dead) return;
+    const want: number[] = [];
+    const current = this.nearestDownloaded(this.index);
+    if (current >= 0) want.push(current);
+    const ahead = Math.round(this.window * 0.5);
+    const behind = Math.round(this.window * 0.2);
+    for (let d = 1; d <= ahead; d += 1) {
+      want.push(this.index + d * this.direction);
+      if (d <= behind) want.push(this.index - d * this.direction);
+    }
+    for (const i of want) {
+      if (this.decoding.size >= 3) break;
+      if (i < 0 || i >= this.set.count || this.bitmaps.has(i) || this.decoding.has(i)) continue;
+      const blob = blobs.get(this.url(i));
+      if (!blob) continue;
+      this.decoding.add(i);
+      decode(blob).then(
+        (bitmap) => {
+          this.decoding.delete(i);
+          if (this.dead) {
+            bitmap.close?.();
+            return;
           }
-          if (this.act === act && Math.abs(i - this.index) < 12) this.requestDraw();
-        }
-        done += 1;
-        this.onActProgress?.(act, done / total);
-      }
-    };
-    for (let w = 0; w < 6; w += 1) void worker();
+          this.bitmaps.set(i, bitmap);
+          this.evict();
+          this.requestDraw();
+          this.decodeMore();
+        },
+        () => {
+          // Corrupt frame: forget it and never ask for it again.
+          this.decoding.delete(i);
+          blobs.delete(this.url(i));
+          failures.set(this.url(i), MAX_TRIES);
+        },
+      );
+    }
+  }
+
+  private evict(): void {
+    if (this.bitmaps.size <= this.window) return;
+    const far = Array.from(this.bitmaps.keys()).sort((a, b) => Math.abs(b - this.index) - Math.abs(a - this.index));
+    for (const i of far.slice(0, this.bitmaps.size - this.window)) {
+      this.bitmaps.get(i)?.close?.();
+      this.bitmaps.delete(i);
+    }
   }
 
   /** Show the frame for `t` seconds of film, inside act `act`. */
   setTime(t: number, act: number): void {
     const i = this.frameAt(t);
-    if (i === this.index && act === this.act && this.drawn) return;
+    if (i === this.index && act === this.act && this.drawnIndex >= 0) return;
+    if (i !== this.index) this.direction = i > this.index ? 1 : -1;
     this.index = i;
     this.act = act;
-    // First paint happens synchronously so the page never shows an empty
-    // canvas when frames are already cached; later paints wait for rAF.
-    if (!this.drawn) this.draw();
-    else this.requestDraw();
+    this.requestDraw();
+    this.decodeMore();
+    this.fetchMore();
   }
 
   /** Lower canvas resolution when frames are running slow (§8 frame budget). */
@@ -163,20 +257,28 @@ export class FramePlayer {
   }
 
   /** For the ?debug readout. */
-  stats(): { index: number; loaded: number; count: number; set: string } {
-    return { index: this.index, loaded: this.loaded, count: this.set.count, set: this.mobile ? "mobile 9:16" : "desktop 16:9" };
+  stats(): { index: number; loaded: number; decoded: number; count: number; set: string } {
+    let loaded = 0;
+    for (let i = 0; i < this.set.count; i += 1) if (blobs.has(this.url(i))) loaded += 1;
+    return {
+      index: this.index,
+      loaded,
+      decoded: this.bitmaps.size,
+      count: this.set.count,
+      set: `${this.options.mobile ? "mobile 9:16" : "desktop 16:9"}${this.options.lite ? " lite" : ""}`,
+    };
   }
 
   resize(): void {
-    this.dpr = Math.min(window.devicePixelRatio || 1, this.maxDpr);
-    const w = Math.round(this.canvas.clientWidth * this.dpr);
-    const h = Math.round(this.canvas.clientHeight * this.dpr);
-    if (this.canvas.width !== w || this.canvas.height !== h) {
-      this.canvas.width = w;
-      this.canvas.height = h;
-    }
-    this.drawn = undefined;
-    this.requestDraw();
+    const dpr = Math.min(window.devicePixelRatio || 1, this.maxDpr);
+    const w = Math.round(this.canvas.clientWidth * dpr);
+    const h = Math.round(this.canvas.clientHeight * dpr);
+    if (this.canvas.width === w && this.canvas.height === h) return;
+    this.canvas.width = w;
+    this.canvas.height = h;
+    this.drawnIndex = -1;
+    // Resizing clears a canvas: repaint now so it never flashes empty.
+    this.draw();
   }
 
   private requestDraw(): void {
@@ -187,31 +289,21 @@ export class FramePlayer {
     });
   }
 
-  private pick(): HTMLImageElement | undefined {
-    if (this.frames[this.index]) return this.frames[this.index];
-    const [a, b] = this.range(this.act);
-    for (let d = 1; d <= b - a; d += 1) {
-      const lo = this.index - d;
-      const hi = this.index + d;
-      if (lo >= a && this.frames[lo]) return this.frames[lo];
-      if (hi <= b && this.frames[hi]) return this.frames[hi];
-    }
-    return this.posters.get(this.act);
-  }
-
   private draw(): void {
-    const img = this.pick();
-    if (!img || img === this.drawn) return;
-    this.drawn = img;
+    let best = -1;
+    for (const i of this.bitmaps.keys()) {
+      if (best < 0 || Math.abs(i - this.index) < Math.abs(best - this.index)) best = i;
+    }
+    if (best < 0 || best === this.drawnIndex || !this.ctx) return;
+    const img = this.bitmaps.get(best)!;
+    this.drawnIndex = best;
     const { width: cw, height: ch } = this.canvas;
-    const iw = img.naturalWidth;
-    const ih = img.naturalHeight;
-    const scale = Math.max(cw / iw, ch / ih);
-    const dw = iw * scale;
-    const dh = ih * scale;
+    const scale = Math.max(cw / img.width, ch / img.height);
+    const dw = img.width * scale;
+    const dh = img.height * scale;
     // Desktop frames keep the building in the right third: when the
     // viewport is narrower than 16:9, crop from the left, not the centre.
-    const focusX = this.mobile ? 0.5 : 0.72;
+    const focusX = this.options.mobile ? 0.5 : 0.72;
     const dx = Math.min(0, Math.max(cw - dw, cw / 2 - dw * focusX));
     const dy = (ch - dh) / 2;
     this.ctx.drawImage(img, dx, dy, dw, dh);
@@ -220,14 +312,16 @@ export class FramePlayer {
       // its first real frame instead of popping.
       this.shown = true;
       this.canvas.style.opacity = "1";
+      this.options.onFirstFrame?.();
     }
   }
 
   destroy(): void {
     this.dead = true;
+    window.removeEventListener("online", this.retry);
     cancelAnimationFrame(this.raf);
-    // The shared cache is kept on purpose for the next mount.
-    this.frames = [];
-    this.posters.clear();
+    this.bitmaps.forEach((b) => b.close?.());
+    this.bitmaps.clear();
+    // The compressed frames are kept on purpose for the next mount.
   }
 }

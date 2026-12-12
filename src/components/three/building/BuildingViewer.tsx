@@ -616,7 +616,7 @@ function Viewer({
       <Tooltip register={tooltip} wrap={wrap} />
 
       {mode !== "preview" ? (
-        <p className="label pointer-events-none absolute top-3 left-3 max-w-[60%] rounded bg-ink/80 px-2 py-1 text-[0.625rem] text-steel">
+        <p className="label pointer-events-none absolute top-3 left-3 max-w-[60%] rounded bg-ink/80 px-2 py-1 text-xs md:text-[0.6875rem] text-steel">
           Massing rebuilt from the BIM model view
         </p>
       ) : null}
@@ -640,7 +640,7 @@ function Viewer({
           >
             <RotateIcon />
           </ToolButton>
-          <span className="label pointer-events-none rounded bg-ink/80 px-2 py-1 text-[0.625rem] text-steel">{hint}</span>
+          <span className="label pointer-events-none rounded bg-ink/80 px-2 py-1 text-xs md:text-[0.6875rem] text-steel">{hint}</span>
         </div>
       ) : (
         <div className="absolute inset-x-0 bottom-0 z-10 border-t border-gridline bg-surface/90 backdrop-blur-sm">
@@ -674,7 +674,7 @@ function Viewer({
             <ToolButton onClick={() => director.current?.zoom(1 / 1.25)} label="Zoom in">
               +
             </ToolButton>
-            <span className="label ml-2 hidden shrink-0 text-[0.625rem] text-steel lg:inline">{hint}</span>
+            <span className="label ml-2 hidden shrink-0 text-xs md:text-[0.6875rem] text-steel lg:inline">{hint}</span>
           </div>
         </div>
       )}

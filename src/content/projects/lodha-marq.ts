@@ -22,15 +22,9 @@ const project: Project = {
     { value: "35 + 30", label: "Storeys" },
     { value: "350", label: "LOD" },
   ],
+  cover: { src: "c-lodha-marq", illustrative: true },
   schematic: { towers: 2, levels: 35 },
   gallery: [],
-  model: {
-    kind: "parametric",
-    towers: [
-      { levels: 33, podium: 2, footprint: [24, 16], offset: [-16, 0] },
-      { levels: 28, podium: 2, footprint: [20, 14], offset: [16, 2] },
-    ],
-  },
   confidential: false,
 };
 

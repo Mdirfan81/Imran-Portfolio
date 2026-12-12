@@ -9,15 +9,23 @@ import tailwindcss from "@tailwindcss/vite";
  * robots.txt generated from the project files — adding a project file adds
  * its URL, no list to maintain. Set SITE_URL in .env (see .env.example).
  */
-function seo(siteUrl: string): Plugin {
+function seo(siteUrl: string, hasCv: boolean): Plugin {
+  const dir = path.resolve(__dirname, "src/content/projects");
   const slugs = () =>
     fs
-      .readdirSync(path.resolve(__dirname, "src/content/projects"))
+      .readdirSync(dir)
       .filter((f) => f.endsWith(".ts"))
-      .map((f) => f.replace(/\.ts$/, ""));
+      // The slug inside the file is the real URL; the file name can differ.
+      .map((f) => {
+        const src = fs.readFileSync(path.resolve(dir, f), "utf8");
+        return /\bslug:\s*["'`]([^"'`]+)["'`]/.exec(src)?.[1] ?? f.replace(/\.ts$/, "");
+      });
   return {
     name: "portfolio-seo",
-    transformIndexHtml: (html) => html.replaceAll("__SITE_URL__", siteUrl),
+    transformIndexHtml: (html) =>
+      html
+        .replaceAll("__SITE_URL__", siteUrl)
+        .replace("__CV_LINK__", hasCv ? ' · <a style="color: #38bdf8" href="/cv.pdf">Download CV</a>' : ""),
     generateBundle() {
       const today = new Date().toISOString().slice(0, 10);
       const urls = ["/", ...slugs().map((s) => `/projects/${s}`)];
@@ -41,8 +49,12 @@ function seo(siteUrl: string): Plugin {
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "");
   const siteUrl = (env.SITE_URL || "https://mdimrankhan.com").replace(/\/$/, "");
+  // Without the file every "Download CV" button becomes "Request CV" (email).
+  const hasCv = fs.existsSync(path.resolve(__dirname, "public/cv.pdf"));
+  if (!hasCv) console.warn("\n⚠ public/cv.pdf is missing: CV buttons open an email request instead of a download.\n");
   return {
-    plugins: [react(), tailwindcss(), seo(siteUrl)],
+    define: { __HAS_CV__: JSON.stringify(hasCv) },
+    plugins: [react(), tailwindcss(), seo(siteUrl, hasCv)],
     build: {
       target: "es2020",
       rollupOptions: {
@@ -57,7 +69,6 @@ export default defineConfig(({ mode }) => {
             // zustand & co. are shared with R3F; keep them out of the 3D chunk.
             if (/node_modules[\\/](react|react-dom|scheduler|zustand|use-sync-external-store|@babel[\\/]runtime)[\\/]/.test(id))
               return "react";
-            if (/node_modules[\\/]gsap[\\/]/.test(id)) return "gsap";
             if (/node_modules[\\/](three|three-stdlib|three-mesh-bvh)[\\/]/.test(id)) return "three";
             if (/node_modules[\\/]@react-three[\\/]/.test(id)) return "r3f";
             return undefined;

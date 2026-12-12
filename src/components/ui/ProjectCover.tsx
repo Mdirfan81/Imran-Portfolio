@@ -140,7 +140,7 @@ function ProjectCover({ project, priority = false, large = false }: { project: P
           className="h-full w-full object-contain p-3"
         />
         {illustrative ? (
-          <figcaption className="label absolute bottom-2 left-2 rounded bg-ink/80 px-2 py-1 text-[0.625rem] text-steel">
+          <figcaption className="label absolute bottom-2 left-2 rounded bg-ink/80 px-2 py-1 text-xs md:text-[0.6875rem] text-steel">
             Illustrative image
           </figcaption>
         ) : null}
@@ -163,7 +163,7 @@ function ProjectCover({ project, priority = false, large = false }: { project: P
           imgClassName="h-full w-full object-cover"
         />
         {project.cover.illustrative ? (
-          <figcaption className="label absolute bottom-2 left-2 rounded bg-ink/80 px-2 py-1 text-[0.625rem] text-steel">
+          <figcaption className="label absolute bottom-2 left-2 rounded bg-ink/80 px-2 py-1 text-xs md:text-[0.6875rem] text-steel">
             Illustrative image
           </figcaption>
         ) : null}
@@ -198,7 +198,7 @@ function ProjectCover({ project, priority = false, large = false }: { project: P
           <Towers towers={towers} levels={levels} />
         )}
       </svg>
-      <figcaption className="label absolute bottom-2 left-2 rounded bg-ink/80 px-2 py-1 text-[0.625rem] text-steel">
+      <figcaption className="label absolute bottom-2 left-2 rounded bg-ink/80 px-2 py-1 text-xs md:text-[0.6875rem] text-steel">
         Schematic{project.confidential ? " · confidential" : ""}
       </figcaption>
     </figure>

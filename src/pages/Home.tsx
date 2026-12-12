@@ -1,12 +1,13 @@
 import { useEffect } from "react";
-import { ScrollTrigger } from "gsap/ScrollTrigger";
 import ScrollFilm from "../components/film/ScrollFilm";
 import Loader from "../components/ui/Loader";
 import Hero from "../components/sections/Hero";
 import About from "../components/sections/About";
 import Process from "../components/sections/Process";
 import Projects from "../components/sections/Projects";
-import Toolkit from "../components/sections/Toolkit";
+// Toolkit is hidden for now. To bring it back, uncomment this import, the
+// <Toolkit /> block below and its SECTIONS entry in data/site.ts.
+// import Toolkit from "../components/sections/Toolkit";
 import Media from "../components/sections/Media";
 import Journey from "../components/sections/Journey";
 import Contact from "../components/sections/Contact";
@@ -50,11 +51,7 @@ function Home() {
     return () => io.disconnect();
   }, [setActive]);
 
-  // Layout settles after fonts and images: re-measure pins and act markers.
   useEffect(() => {
-    const refresh = () => ScrollTrigger.refresh();
-    window.addEventListener("load", refresh);
-    void document.fonts?.ready.then(refresh);
     // Deep link (e.g. /#p-hong-kah-metro) — unless Back is restoring a
     // saved position, which must win.
     if (window.location.hash && !isRestoringScroll()) {
@@ -63,7 +60,6 @@ function Home() {
         if (!isRestoringScroll()) scrollToHash(hash, true);
       }, 350);
     }
-    return () => window.removeEventListener("load", refresh);
   }, []);
 
   // Frame budget guard (§8): sustained slow frames → lighter frame set, no tilt.
@@ -84,8 +80,8 @@ function Home() {
         <Breather />
         <Act n={3} />
         <Projects />
-        <Breather short />
-        <Toolkit />
+        {/* <Breather short />
+        <Toolkit /> */}
         <Breather />
         <Act n={4} />
         <Media />

@@ -23,6 +23,7 @@ const project: Project = {
     { value: "14", label: "Towers" },
     { value: "16", label: "Acres" },
   ],
+  cover: { src: "c-m3m-crown", illustrative: true },
   schematic: { towers: 4, levels: 22 },
   gallery: [],
   confidential: false,

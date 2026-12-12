@@ -23,12 +23,9 @@ const project: Project = {
     { value: "60", label: "Storeys" },
     { value: "18", label: "Acres" },
   ],
+  cover: { src: "c-kolshet-forestville", illustrative: true },
   schematic: { towers: 3, levels: 60 },
   gallery: [],
-  model: {
-    kind: "parametric",
-    towers: [{ levels: 57, podium: 3, footprint: [26, 18] }],
-  },
   confidential: false,
 };
 

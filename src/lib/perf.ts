@@ -1,30 +1,46 @@
 /**
- * Frame budget guard (§8): if frame time stays above 24 ms for 2 seconds,
- * call `onSlow` once — the app drops to the mobile frame set and turns off
- * tilt. Ignores hidden tabs and the first seconds after load.
+ * Frame budget guard (§8): when more than half of the frames drawn while
+ * scrolling take longer than `budgetMs`, call `onSlow` once; the film then
+ * renders at a lower resolution and tilt turns off. Only runs during a
+ * scroll, so a page at rest costs no CPU or battery.
  */
-export function watchFrameBudget(onSlow: () => void, budgetMs = 24, windowMs = 2000): () => void {
+export function watchFrameBudget(onSlow: () => void, budgetMs = 24, sample = 120): () => void {
   let raf = 0;
   let last = 0;
-  let slowSince = 0;
+  let lastScroll = 0;
+  let frames = 0;
+  let slow = 0;
   const startedAt = performance.now();
 
+  const stop = () => {
+    cancelAnimationFrame(raf);
+    raf = 0;
+    window.removeEventListener("scroll", onScroll);
+  };
   const tick = (now: number) => {
-    if (last && !document.hidden && now - startedAt > 3000) {
-      const dt = now - last;
-      if (dt > budgetMs && dt < 500) {
-        if (!slowSince) slowSince = now;
-        else if (now - slowSince > windowMs) {
+    const dt = last ? now - last : 0;
+    last = now;
+    // Anything over half a second is a hidden tab, not a slow frame.
+    if (dt > 0 && dt < 500) {
+      frames += 1;
+      if (dt > budgetMs) slow += 1;
+      if (frames >= sample) {
+        if (slow > frames / 2) {
+          stop();
           onSlow();
           return;
         }
-      } else if (dt <= budgetMs) {
-        slowSince = 0;
+        frames = slow = 0;
       }
     }
-    last = now;
-    raf = requestAnimationFrame(tick);
+    if (now - lastScroll < 200) raf = requestAnimationFrame(tick);
+    else raf = last = 0;
   };
-  raf = requestAnimationFrame(tick);
-  return () => cancelAnimationFrame(raf);
+  const onScroll = () => {
+    lastScroll = performance.now();
+    // The first seconds after load are never representative.
+    if (!raf && lastScroll - startedAt > 3000) raf = requestAnimationFrame(tick);
+  };
+  window.addEventListener("scroll", onScroll, { passive: true });
+  return stop;
 }

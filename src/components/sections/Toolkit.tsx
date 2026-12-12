@@ -1,6 +1,7 @@
 import { useState } from "react";
-import { DYNAMO_SCRIPTS, REVIT_FAMILIES, SITE, SOFTWARE_GROUPS, type RevitFamily } from "../../data/site";
+import { DYNAMO_SCRIPTS, REVIT_FAMILIES, SOFTWARE_GROUPS, type RevitFamily } from "../../data/site";
 import { Link, navigate } from "../../lib/router";
+import CvLink from "../ui/CvLink";
 import Picture from "../ui/Picture";
 import { Eyebrow, Reveal, SplitHeading } from "../ui/Reveal";
 
@@ -290,9 +291,7 @@ function Toolkit() {
         </div>
 
         <div className="mt-12 flex flex-wrap items-center gap-4">
-          <a className="btn btn-secondary" href={SITE.cv} download>
-            Download CV
-          </a>
+          <CvLink className="btn btn-secondary" label="Download CV" requestLabel="Request CV" />
           <a
             className="link text-sm"
             href="/#contact"

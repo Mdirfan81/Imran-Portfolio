@@ -2,26 +2,40 @@ import { useEffect, useState, type MouseEvent } from "react";
 import { SECTIONS, SITE } from "../../data/site";
 import { navigate, usePath } from "../../lib/router";
 import { useUI } from "../../store/ui";
+import CvLink from "./CvLink";
 
 const LINKS = SECTIONS.filter((s) => s.id !== "top");
 
 /** "About" takes you to the very top of the page (the hero), not the About section. */
 const target = (id: string) => (id === "about" ? "top" : id);
 
+/** True while the page is moving down; false again on any scroll up. */
+function useScrollingDown(enabled: boolean): boolean {
+  const [down, setDown] = useState(false);
+  useEffect(() => {
+    if (!enabled) return undefined;
+    let last = window.scrollY;
+    const onScroll = () => {
+      const y = window.scrollY;
+      if (Math.abs(y - last) < 8) return;
+      setDown(y > last);
+      last = y;
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, [enabled]);
+  return down;
+}
+
 function Monogram() {
   return (
     <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true">
       <rect x="0.5" y="0.5" width="33" height="33" rx="6" fill="#121C2E" stroke="#2A3B57" />
-      {/* M · I · K drawn as strokes so it stays sharp at any size. */}
-      <path
-        d="M5.5 23V11l3.5 6.5L12.5 11v12M16.5 11v12M20.5 11v12M28.5 11l-6.2 6 6.2 6"
-        fill="none"
-        stroke="#38BDF8"
-        strokeWidth="1.8"
-        strokeLinecap="square"
-        strokeLinejoin="miter"
-      />
-      <rect x="5.5" y="25.5" width="23" height="1.6" fill="#F59E0B" />
+      {/* I · K drawn as strokes so it stays sharp at any size; amber leg as the accent. */}
+      <g fill="none" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M8 9.5h6M11 9.5v15M8 24.5h6M18.5 9.5v15M26 9.5 18.5 17" stroke="#38BDF8" />
+        <path d="M22.25 13.25 26.5 24.5" stroke="#F59E0B" />
+      </g>
     </svg>
   );
 }
@@ -35,6 +49,7 @@ function Nav() {
   const onHome = path === "/";
   const active = useUI((s) => s.activeSection);
   const [open, setOpen] = useState(false);
+  const ctaHidden = useScrollingDown(onHome);
   const activeIndex = SECTIONS.findIndex((s) => s.id === active);
 
   useEffect(() => {
@@ -54,9 +69,9 @@ function Nav() {
 
   return (
     <>
-      <header className="fixed inset-x-0 top-0 z-50 h-[var(--nav-h)] border-b border-gridline/60 bg-ink/75 backdrop-blur-md">
+      <header className="fixed inset-x-0 top-0 z-50 h-[var(--nav-h)] border-b border-gridline/60 bg-ink lg:bg-ink/75 lg:backdrop-blur-md">
         <div className="page flex h-full items-center justify-between gap-6">
-          <a href="/#top" onClick={go("top")} className="flex items-center gap-3" aria-label={`${SITE.name} — home`}>
+          <a href="/#top" onClick={go("top")} className="flex items-center gap-3" aria-label={`${SITE.name} ${SITE.role}, home`}>
             <Monogram />
             <span className="hidden flex-col leading-tight sm:flex">
               <span className="font-display text-sm font-semibold text-cloud">{SITE.name}</span>
@@ -86,9 +101,7 @@ function Nav() {
           </nav>
 
           <div className="flex items-center gap-2">
-            <a className="btn btn-secondary hidden !min-h-[38px] !py-2 sm:inline-flex" href={SITE.cv} download>
-              CV
-            </a>
+            <CvLink className="btn btn-secondary hidden !min-h-[38px] !py-2 sm:inline-flex" label="CV" requestLabel="CV" />
             <button
               type="button"
               className="btn btn-ghost !min-h-[40px] !px-3 lg:!hidden"
@@ -102,7 +115,7 @@ function Nav() {
         </div>
 
         {open ? (
-          <nav id="mobile-menu" aria-label="Sections" className="border-b border-gridline bg-ink/95 lg:hidden">
+          <nav id="mobile-menu" aria-label="Sections" data-lenis-prevent className="max-h-[calc(100svh-var(--nav-h))] overflow-y-auto overscroll-contain border-b border-gridline bg-ink lg:hidden">
             <ul className="page grid grid-cols-2 gap-1 py-4">
               {LINKS.map((s) => (
                 <li key={s.id}>
@@ -113,9 +126,7 @@ function Nav() {
                 </li>
               ))}
               <li className="col-span-2 pt-2">
-                <a className="btn btn-secondary w-full" href={SITE.cv} download>
-                  Download CV
-                </a>
+                <CvLink className="btn btn-secondary w-full" label="Download CV" requestLabel="Request CV" />
               </li>
             </ul>
           </nav>
@@ -127,7 +138,7 @@ function Nav() {
           aria-label="Page progress"
           className="fixed top-1/2 right-4 z-40 hidden -translate-y-1/2 xl:block"
         >
-          <ol className="flex flex-col-reverse gap-1.5">
+          <ol className="flex flex-col-reverse">
             {SECTIONS.map((s, i) => {
               const built = i <= activeIndex;
               const current = i === activeIndex;
@@ -137,7 +148,7 @@ function Nav() {
                     href={`/#${s.id}`}
                     onClick={go(s.id, true)}
                     aria-current={current ? "location" : undefined}
-                    className="group flex items-center justify-end gap-2"
+                    className="group flex min-h-6 items-center justify-end gap-2"
                   >
                     <span
                       className={`label rounded bg-ink/85 px-1.5 py-0.5 text-[0.625rem] opacity-0 transition-opacity duration-300 group-hover:opacity-100 group-focus-visible:opacity-100 ${current ? "text-amber" : "text-steel"}`}
@@ -162,12 +173,14 @@ function Nav() {
         </nav>
       ) : null}
 
-      {/* Mobile: sticky Contact button (§8 responsive). */}
+      {/* Mobile: sticky Contact button (§8 responsive). Steps aside while
+          scrolling down, so it never sits on the line being read. */}
       {onHome && active !== "top" && active !== "contact" ? (
         <a
           href="/#contact"
           onClick={go("contact")}
-          className="btn btn-primary fixed right-4 bottom-4 z-40 shadow-lg shadow-ink/60 md:hidden"
+          inert={ctaHidden}
+          className={`btn btn-primary fixed right-4 bottom-4 z-40 shadow-lg shadow-ink/60 transition-[translate,opacity] duration-300 md:hidden ${ctaHidden ? "translate-y-20 opacity-0" : ""}`}
         >
           Contact
         </a>

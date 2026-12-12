@@ -23,6 +23,7 @@ const project: Project = {
     { value: "30%", label: "Fewer RFIs" },
     { value: "SPOC", label: "Role" },
   ],
+  cover: { src: "c-rustomjee-crescent", illustrative: true },
   schematic: { towers: 1, levels: 18 },
   gallery: [],
   confidential: false,

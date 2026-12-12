@@ -1,12 +1,9 @@
-import { useLayoutEffect, useRef, useState } from "react";
-import gsap from "gsap";
-import { ScrollTrigger } from "gsap/ScrollTrigger";
-import { PROCESS, SITE } from "../../data/site";
+import { useEffect, useRef, useState } from "react";
+import { PROCESS } from "../../data/site";
+import CvLink from "../ui/CvLink";
 import { Eyebrow, Reveal, SplitHeading } from "../ui/Reveal";
 import { navigate } from "../../lib/router";
-import { useIsDesktop, useIsMobile, useReducedMotion } from "../../lib/hooks";
-
-gsap.registerPlugin(ScrollTrigger);
+import { useIsDesktop, useMediaQuery, useReducedMotion } from "../../lib/hooks";
 
 /** Small isometric line drawings standing in for P1–P5 until they exist. */
 function StepIcon({ id }: { id: string }) {
@@ -77,41 +74,57 @@ function Step({ step, index }: { step: (typeof PROCESS)[number]; index: number }
 }
 
 /**
- * Process (§4): pinned for five viewport heights on desktop (shorter on
- * tablet) while the film builds the model behind it; steps cross-fade with
- * scroll. Mobile and reduce-motion get a plain list — no long pins.
+ * Process (§4): stays on screen briefly (~a quarter viewport per step on
+ * desktop, less on tablet) while the film builds the model behind it; steps
+ * cross-fade with scroll. Held by CSS `position: sticky` inside a taller
+ * section, so the browser does the pinning and it can't jump or get stuck.
+ * Phones, short windows and reduce-motion get a plain list.
  */
 function Process() {
   const ref = useRef<HTMLElement>(null);
   const reduced = useReducedMotion();
   const desktop = useIsDesktop();
-  const mobile = useIsMobile();
-  const pinned = !mobile && !reduced;
+  // The pinned layout needs its full height on screen: not on a phone held
+  // sideways or a very short window.
+  const roomy = useMediaQuery("(min-width: 768px) and (min-height: 600px)");
+  const pinned = roomy && !reduced;
   const [step, setStep] = useState(0);
+  /** Extra scroll while held, in % of the viewport height. */
+  const hold = PROCESS.length * (desktop ? 25 : 20);
 
-  useLayoutEffect(() => {
+  useEffect(() => {
     const el = ref.current;
     if (!el || !pinned) return undefined;
-    const ctx = gsap.context(() => {
-      ScrollTrigger.create({
-        trigger: el,
-        start: "top top",
-        end: desktop ? "+=400%" : "+=220%",
-        pin: true,
-        onUpdate: (self) => setStep(Math.min(PROCESS.length - 1, Math.floor(self.progress * PROCESS.length))),
-      });
-    });
-    ScrollTrigger.refresh();
-    return () => ctx.revert();
-  }, [pinned, desktop]);
+    let raf = 0;
+    const update = () => {
+      raf = 0;
+      const r = el.getBoundingClientRect();
+      const travel = r.height - window.innerHeight;
+      const progress = travel > 0 ? Math.min(1, Math.max(0, -r.top / travel)) : 0;
+      setStep(Math.min(PROCESS.length - 1, Math.floor(progress * PROCESS.length)));
+    };
+    const onScroll = () => {
+      if (!raf) raf = requestAnimationFrame(update);
+    };
+    update();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onScroll);
+    };
+  }, [pinned]);
 
   return (
     <section
       ref={ref}
       id="process"
       aria-labelledby="process-title"
-      className={`relative ${pinned ? "flex h-[100svh] items-center pt-[var(--nav-h)]" : "py-24 md:py-32"}`}
+      className={`scrim scrim-left relative ${pinned ? "" : "py-24 md:py-32"}`}
+      style={pinned ? { height: `calc(100svh + ${hold}vh)` } : undefined}
     >
+      <div className={pinned ? "sticky top-0 flex h-[100svh] items-center pt-[var(--nav-h)]" : undefined}>
       <div className="page grid w-full grid-cols-12 gap-6">
         <div className="col-span-12 lg:col-span-6">
           <Eyebrow index="02">Process</Eyebrow>
@@ -161,9 +174,7 @@ function Process() {
           )}
 
           <div className="mt-8 flex flex-wrap items-center gap-4">
-            <a className="btn btn-secondary" href={SITE.cv} download>
-              Download CV
-            </a>
+            <CvLink className="btn btn-secondary" label="Download CV" requestLabel="Request CV" />
             <a
               className="link text-sm"
               href="/#projects"
@@ -176,6 +187,7 @@ function Process() {
             </a>
           </div>
         </div>
+      </div>
       </div>
     </section>
   );

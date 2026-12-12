@@ -19,6 +19,7 @@ export const useIsDesktop = () => useMediaQuery("(min-width: 1280px)");
 export const useFinePointer = () => useMediaQuery("(hover: hover) and (pointer: fine)");
 
 interface NetworkInformation {
+  type?: string;
   saveData?: boolean;
   effectiveType?: string;
 }
@@ -35,13 +36,26 @@ export function isSlowConnection(): boolean {
   return Boolean(c.saveData) || ["slow-2g", "2g"].includes(c.effectiveType ?? "");
 }
 
+/** Mobile data or little memory → the film plays with every second frame. */
+export function isLiteDevice(): boolean {
+  const nav = navigator as Navigator & { connection?: NetworkInformation; deviceMemory?: number };
+  return nav.connection?.type === "cellular" || nav.connection?.effectiveType === "3g" || (nav.deviceMemory ?? 8) <= 2;
+}
+
+let webgl: boolean | undefined;
+/** Probed once per visit: every probe opens a context, and browsers cap those. */
 export function hasWebGL(): boolean {
-  try {
-    const canvas = document.createElement("canvas");
-    return Boolean(canvas.getContext("webgl2") || canvas.getContext("webgl"));
-  } catch {
-    return false;
+  if (webgl === undefined) {
+    try {
+      const canvas = document.createElement("canvas");
+      const gl = canvas.getContext("webgl2") || canvas.getContext("webgl");
+      webgl = Boolean(gl);
+      gl?.getExtension("WEBGL_lose_context")?.loseContext();
+    } catch {
+      webgl = false;
+    }
   }
+  return webgl;
 }
 
 /** True once the element has been `threshold` visible. Never resets. */

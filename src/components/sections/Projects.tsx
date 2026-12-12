@@ -1,10 +1,11 @@
-import { lazy, Suspense, useMemo, useRef, useState, type PointerEvent } from "react";
+import { lazy, Suspense, useRef, useState, type PointerEvent } from "react";
 import { createPortal } from "react-dom";
 import { coverItem, PROJECTS, SECTOR_LABEL, type Project, type Sector } from "../../content";
-import { SITE } from "../../data/site";
 import { Link, navigate } from "../../lib/router";
 import { hasWebGL, useIsDesktop, useReducedMotion } from "../../lib/hooks";
 import { useUI } from "../../store/ui";
+import CvLink from "../ui/CvLink";
+import ErrorBoundary from "../ui/ErrorBoundary";
 import Lightbox from "../ui/Lightbox";
 import ProjectCover from "../ui/ProjectCover";
 import { Eyebrow, Reveal, SplitHeading } from "../ui/Reveal";
@@ -27,13 +28,14 @@ const ExpandIcon = () => (
 );
 
 const chip =
-  "label flex items-center gap-1.5 px-2 py-1 text-[0.625rem] transition-colors aria-pressed:bg-blueprint aria-pressed:text-ink";
+  "label flex items-center gap-1.5 min-h-9 px-2.5 py-1 md:min-h-6 md:px-2 text-xs md:text-[0.6875rem] transition-colors aria-pressed:bg-blueprint aria-pressed:text-ink";
 
 function ProjectCard({ project, tilt }: { project: Project; tilt: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   const raf = useRef(0);
   const building = project.model?.kind === "building" && !project.confidential ? project.model : null;
-  const webgl = useMemo(() => (building ? hasWebGL() : false), [building]);
+  // Assumed until someone asks for 3D: the check blocks the page for a moment.
+  const [webgl, setWebgl] = useState(true);
   const [view, setView] = useState<"2d" | "3d">("2d");
   const [expanded, setExpanded] = useState<"2d" | "3d" | null>(null);
   const enlarge = building ? coverItem(project) : null;
@@ -59,6 +61,10 @@ function ProjectCard({ project, tilt }: { project: Project; tilt: boolean }) {
   };
   const show = (v: "2d" | "3d") => {
     onLeave();
+    if (v === "3d" && !hasWebGL()) {
+      setWebgl(false);
+      return;
+    }
     setView(v);
   };
 
@@ -69,7 +75,7 @@ function ProjectCard({ project, tilt }: { project: Project; tilt: boolean }) {
       data-scroll-center
       onPointerMove={onMove}
       onPointerLeave={onLeave}
-      className="card card-hover group relative flex h-full flex-col overflow-hidden will-change-transform"
+      className="card card-hover group relative flex h-full flex-col overflow-hidden pointer-fine:will-change-transform"
     >
       <div className="relative aspect-[16/10] overflow-hidden rounded-t-[11px] border-b border-gridline">
         <div
@@ -82,9 +88,11 @@ function ProjectCard({ project, tilt }: { project: Project; tilt: boolean }) {
         {/* Live preview sits above the card link so it can take drags. */}
         {live ? (
           <div className="absolute inset-0 z-[2]">
-            <Suspense fallback={null}>
-              <BuildingViewer id={building.id} mode="preview" title={project.title} />
-            </Suspense>
+            <ErrorBoundary fallback={null}>
+              <Suspense fallback={null}>
+                <BuildingViewer id={building.id} mode="preview" title={project.title} />
+              </Suspense>
+            </ErrorBoundary>
           </div>
         ) : null}
 
@@ -115,7 +123,7 @@ function ProjectCard({ project, tilt }: { project: Project; tilt: boolean }) {
                 type="button"
                 onClick={() => setExpanded(view)}
                 aria-label={view === "3d" ? `Open the ${project.title} 3D model full screen` : `Enlarge the ${project.title} image`}
-                className="label absolute right-2.5 bottom-2.5 z-[3] flex items-center gap-1.5 rounded-md border border-blueprint/60 bg-ink/85 px-2 py-1 text-[0.625rem] text-blueprint backdrop-blur-sm hover:bg-blueprint hover:text-ink"
+                className="label absolute right-2.5 bottom-2.5 z-[3] flex min-h-9 items-center gap-1.5 rounded-md border border-blueprint/60 bg-ink/85 px-2.5 py-1 md:min-h-6 md:px-2 text-xs md:text-[0.6875rem] text-blueprint backdrop-blur-sm hover:bg-blueprint hover:text-ink"
               >
                 <ExpandIcon />
                 Expand
@@ -123,7 +131,7 @@ function ProjectCard({ project, tilt }: { project: Project; tilt: boolean }) {
             ) : null}
           </>
         ) : project.model && !project.confidential ? (
-          <span className="label absolute top-2.5 right-2.5 flex items-center gap-1.5 rounded-md border border-blueprint/60 bg-ink/85 px-2 py-1 text-[0.625rem] text-blueprint backdrop-blur-sm">
+          <span className="label absolute top-2.5 right-2.5 flex items-center gap-1.5 rounded-md border border-blueprint/60 bg-ink/85 px-2 py-1 text-xs md:text-[0.6875rem] text-blueprint backdrop-blur-sm">
             <CubeIcon />
             3D model
           </span>
@@ -154,18 +162,11 @@ function ProjectCard({ project, tilt }: { project: Project; tilt: boolean }) {
               <div key={s.label}>
                 <dt className="sr-only">{s.label}</dt>
                 <dd className="font-display text-lg font-semibold text-cloud">
-                  {s.value} <span className="label text-[0.625rem] text-steel">{s.label}</span>
+                  {s.value} <span className="label text-xs md:text-[0.6875rem] text-steel">{s.label}</span>
                 </dd>
               </div>
             ))}
           </dl>
-          {project.confidential ? (
-            <span className="label text-[0.625rem] text-steel">Available on request</span>
-          ) : (
-            <span className="label text-[0.6875rem] text-blueprint" aria-hidden="true">
-              Open →
-            </span>
-          )}
         </div>
       </div>
 
@@ -177,9 +178,11 @@ function ProjectCard({ project, tilt }: { project: Project; tilt: boolean }) {
         : null}
       {expanded === "3d" && building ? (
         <ViewerModal title={project.title} onClose={() => setExpanded(null)}>
-          <Suspense fallback={<ProjectCover project={project} />}>
-            <BuildingViewer id={building.id} mode="full" title={project.title} fallback={<ProjectCover project={project} />} />
-          </Suspense>
+          <ErrorBoundary fallback={<ProjectCover project={project} />}>
+            <Suspense fallback={<ProjectCover project={project} />}>
+              <BuildingViewer id={building.id} mode="full" title={project.title} fallback={<ProjectCover project={project} />} />
+            </Suspense>
+          </ErrorBoundary>
         </ViewerModal>
       ) : null}
     </div>
@@ -196,7 +199,7 @@ function Projects() {
   const list = filter === "all" ? PROJECTS : PROJECTS.filter((p) => p.sector === filter);
 
   return (
-    <section id="projects" aria-labelledby="projects-title" className="relative py-24 md:py-32">
+    <section id="projects" aria-labelledby="projects-title" className="scrim relative py-24 md:py-32">
       <div className="page">
         <div className="grid grid-cols-12 gap-6">
           <div className="col-span-12 lg:col-span-7">
@@ -254,9 +257,7 @@ function Projects() {
           >
             Discuss a project
           </a>
-          <a className="link text-sm" href={SITE.cv} download>
-            Download the CV
-          </a>
+          <CvLink className="link text-sm" label="Download the CV" requestLabel="Request the CV" />
         </div>
       </div>
     </section>
