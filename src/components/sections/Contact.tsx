@@ -48,7 +48,7 @@ function Contact() {
           <SplitHeading
             id="contact-title"
             lines={["Let's build", "the next one twice."]}
-            className="mt-5 text-4xl leading-[1.05] font-semibold sm:text-5xl xl:text-6xl"
+            className="mt-5 text-[clamp(1.75rem,8.6vw,2.25rem)] leading-[1.05] font-semibold sm:text-5xl xl:text-6xl"
           />
           <BubbleLine text="First in BIM, then on site." accents={{ BIM: "text-blueprint", site: "text-amber" }} />
           <p className="measure mt-6 text-lg text-cloud/85">

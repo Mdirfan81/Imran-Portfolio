@@ -220,7 +220,7 @@ function Toolkit() {
             <SplitHeading
               id="toolkit-title"
               lines={["Scripts, families", "and the software behind them."]}
-              className="mt-5 text-4xl leading-[1.05] font-semibold sm:text-5xl"
+              className="mt-5 text-[clamp(1.75rem,8.6vw,2.25rem)] leading-[1.05] font-semibold sm:text-5xl"
             />
             <p className="measure mt-6 text-steel">
               The repetitive work is automated, the content is parametric, and the toolset covers authoring through to

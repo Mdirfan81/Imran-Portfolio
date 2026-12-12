@@ -4,7 +4,7 @@ From PDF §2 "Fix before launch" and §11 "Open questions". Edit the files named
 
 ## Blocking
 
-- [ ] **CV PDF**: add `public/cv.pdf`. Every "Download CV" button points there; it 404s until then.
+- [ ] **CV PDF**: add `public/cv.pdf`. Until it is there, every CV button says "Request CV" and opens an email instead. Add the file and rebuild: the buttons switch to "Download CV" by themselves.
 - [ ] **Client permissions**: which projects can be shown, and at what detail? Elysium / Stargate is set
       `confidential: true` (no model or drawings, confidential note). Change it in
       `src/content/projects/elysium-stargate.ts` once approved.

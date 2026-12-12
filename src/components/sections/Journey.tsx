@@ -51,7 +51,7 @@ function Journey() {
           <SplitHeading
             id="journey-title"
             lines={["Built level by level."]}
-            className="mt-5 text-4xl leading-[1.05] font-semibold sm:text-5xl"
+            className="mt-5 text-[clamp(1.75rem,8.6vw,2.25rem)] leading-[1.05] font-semibold sm:text-5xl"
           />
 
           <ol ref={list} className="relative mt-12">

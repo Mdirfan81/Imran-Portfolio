@@ -111,7 +111,7 @@ function Media() {
           <SplitHeading
             id="media-title"
             lines={["Sequence it, track it,", "before anyone builds it."]}
-            className="mt-5 text-4xl leading-[1.05] font-semibold sm:text-5xl"
+            className="mt-5 text-[clamp(1.75rem,8.6vw,2.25rem)] leading-[1.05] font-semibold sm:text-5xl"
           />
           <Reveal as="ul" className="mt-8 space-y-6">
             {CAPABILITIES.map((c) => (

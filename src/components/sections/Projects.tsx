@@ -207,7 +207,7 @@ function Projects() {
             <SplitHeading
               id="projects-title"
               lines={["Nine projects,", "four countries, one method."]}
-              className="mt-5 text-4xl leading-[1.05] font-semibold sm:text-5xl xl:text-6xl"
+              className="mt-5 text-[clamp(1.75rem,8.6vw,2.25rem)] leading-[1.05] font-semibold sm:text-5xl xl:text-6xl"
             />
           </div>
           <p className="measure col-span-12 self-end text-steel lg:col-span-5">

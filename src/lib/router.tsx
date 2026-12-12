@@ -43,7 +43,7 @@ if (typeof window !== "undefined") {
       flushSync(notify);
       if (typeof y === "number") {
         restore(y);
-        // Once more after layout effects and ScrollTrigger refreshes settle.
+        // Once more after layout effects settle.
         requestAnimationFrame(() => {
           restore(y);
           window.setTimeout(() => {
