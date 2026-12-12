@@ -1,0 +1,21 @@
+{
+  "source": "film_preview_720p.mp4",
+  "fps": 24,
+  "duration": 27.166666666666668,
+  "sourceFrames": 652,
+  "desktop": {
+    "dir": "/frames/d",
+    "step": 2,
+    "count": 326,
+    "width": 1280,
+    "height": 720
+  },
+  "mobile": {
+    "dir": "/frames/m",
+    "step": 3,
+    "count": 218,
+    "width": 406,
+    "height": 720
+  },
+  "generated": "2026-11-16T14:36:57.328Z"
+}

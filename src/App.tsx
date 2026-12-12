@@ -1,47 +1,42 @@
-import { useEffect, useMemo, useState } from "react";
-import Overlay from "./components/Overlay";
-import SheetNav from "./components/SheetNav";
-import SceneCanvas from "./three/SceneCanvas";
-import useScrollOrchestrator from "./scroll/useScrollOrchestrator";
+import { useEffect } from "react";
+import Nav from "./components/ui/Nav";
+import Cursor from "./components/ui/Cursor";
+import Home from "./pages/Home";
+import CaseStudy from "./pages/CaseStudy";
+import NotFound from "./pages/NotFound";
+import { usePath } from "./lib/router";
+import { initSmoothScroll } from "./lib/smoothScroll";
 
-export interface AppProps {
-  /** Force-disable the 3D layer, e.g. for a print or screenshot build. */
-  disableScene?: boolean;
-}
+/**
+ * Three layers (§5): the scroll film (canvas), small real-time 3D moments
+ * (WebGL), and this DOM layer on top — always crisp, selectable, accessible.
+ */
+function App() {
+  const path = usePath();
+  useEffect(() => initSmoothScroll(0.1), []);
 
-function usePrefersReducedMotion(): boolean {
-  const query = useMemo(
-    () =>
-      typeof window === "undefined"
-        ? null
-        : window.matchMedia("(prefers-reduced-motion: reduce)"),
-    [],
-  );
-  const [reduced, setReduced] = useState(() => query?.matches ?? false);
-
-  useEffect(() => {
-    if (!query) return undefined;
-    const onChange = () => setReduced(query.matches);
-    query.addEventListener("change", onChange);
-    return () => query.removeEventListener("change", onChange);
-  }, [query]);
-
-  return reduced;
-}
-
-function App({ disableScene = false }: AppProps) {
-  const reducedMotion = usePrefersReducedMotion();
-
-  useScrollOrchestrator({ reducedMotion });
+  const project = /^\/projects\/([\w-]+)\/?$/.exec(path);
+  const page =
+    path === "/" || path === "/index.html" ? (
+      <Home />
+    ) : project ? (
+      <CaseStudy slug={project[1]} />
+    ) : (
+      <NotFound />
+    );
 
   return (
-    <div id="scroll-track" className="relative w-full">
-      {disableScene ? null : <SceneCanvas />}
-      <SheetNav />
-      <main className="pointer-events-none relative lg:pl-56">
-        <Overlay />
-      </main>
-    </div>
+    <>
+      <a
+        href="#main"
+        className="btn btn-primary fixed top-2 left-2 z-[100] -translate-y-24 focus:translate-y-0"
+      >
+        Skip to content
+      </a>
+      <Nav />
+      {page}
+      <Cursor />
+    </>
   );
 }
 
