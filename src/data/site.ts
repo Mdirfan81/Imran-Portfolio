@@ -9,7 +9,7 @@ export const SITE = {
   shortName: "M. Imran Khan",
   monogram: "IK",
   role: "BIM & VDC Engineer",
-  base: "Abu Dhabi, UAE",
+  base: "Dubai, UAE",
   positioning: "Where design meets construction, I turn intent into buildable reality.",
   subline:
     "BIM & VDC Engineer delivering clash-free, construction-ready models for data centres, high-rise and metro projects.",
@@ -109,7 +109,7 @@ export const JOURNEY: Role[] = [
     period: "2025 — 2026",
     org: "ALEC Holdings (via Steadfast)",
     title: "Senior BIM Modeler",
-    location: "Abu Dhabi, UAE",
+    location: "Dubai, UAE",
     points: [
       "LOD 400–500 architectural and structural models and shop drawings from IFC inputs.",
       "Multidisciplinary coordination in Revizto: clash detection, issue tracking, cross-team review.",

@@ -3,7 +3,7 @@ import type { Project } from "../types";
 const project: Project = {
   slug: "kolshet-forestville",
   order: 4,
-  title: "Kolshet — Forestville (ORL)",
+  title: "Kolshet — Forestville",
   location: "Thane West, Mumbai",
   country: "India",
   sector: "high-rise",

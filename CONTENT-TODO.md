@@ -18,7 +18,7 @@ From PDF §2 "Fix before launch" and §11 "Open questions". Edit the files named
 - [ ] Kolshet: 4 towers (resume) or 5 (deck)? The site avoids a count ("towers up to 60 storeys").
 - [ ] 120 Sky Height: 1 tower (resume) or 2 (deck)? The site uses 2 in the parametric model and schematic.
 - [ ] Project years: Arth projects are shown as "2022–25". Hong Kah and Shura Island have no year ("—").
-- [ ] Rustomjee Crescent "18 storeys" and Stargate "200 MW" came from the previous site copy; confirm.
+- [ ]  Crescent "18 storeys" and Stargate "200 MW" came from the previous site copy; confirm.
 - [ ] Case-study text (Challenge / What I did / Outcome) was rewritten from the deck and resume.
       Imran should review each one for accuracy.
 

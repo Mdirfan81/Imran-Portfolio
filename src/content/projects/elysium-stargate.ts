@@ -4,7 +4,7 @@ const project: Project = {
   slug: "US-UAE-AI-Data-Campus",
   order: 1,
   title: "US - UAE AI Data Campus",
-  location: "Abu Dhabi",
+  location: "Dubai",
   country: "UAE",
   sector: "data-centre",
   role: "Senior BIM Modeler",

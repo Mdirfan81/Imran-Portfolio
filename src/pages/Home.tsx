@@ -52,8 +52,9 @@ function Home() {
   }, [setActive]);
 
   useEffect(() => {
-    // Deep link (e.g. /#p-hong-kah-metro) — unless Back is restoring a
-    // saved position, which must win.
+    // Coming from another page to a section (e.g. /#p-hong-kah-metro) — unless
+    // Back is restoring a saved position, which must win. A fresh load has no
+    // hash: the router drops it so the page starts at the top.
     if (window.location.hash && !isRestoringScroll()) {
       const hash = window.location.hash;
       window.setTimeout(() => {

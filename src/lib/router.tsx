@@ -29,6 +29,12 @@ export const isRestoringScroll = () => restoring;
 
 if (typeof window !== "undefined") {
   window.history.scrollRestoration = "manual";
+  // Opening or reloading the home page always starts at the top. Section links
+  // leave a hash in the address (/#contact), and a reload or an autocompleted
+  // address would otherwise land on that section instead of the hero.
+  if (window.location.hash && /^\/(index\.html)?$/.test(window.location.pathname)) {
+    window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
+  }
   window.addEventListener("popstate", (e) => {
     const y = (e.state as EntryState | null)?.y;
     restoring = typeof y === "number";

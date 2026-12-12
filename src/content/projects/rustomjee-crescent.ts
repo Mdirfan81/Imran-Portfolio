@@ -1,9 +1,9 @@
 import type { Project } from "../types";
 
 const project: Project = {
-  slug: "rustomjee-crescent",
+  slug: "crescent",
   order: 6,
-  title: "Rustomjee Crescent",
+  title: "Crescent",
   location: "Bandra West, Mumbai",
   country: "India",
   sector: "high-rise",
